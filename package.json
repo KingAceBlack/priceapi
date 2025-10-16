@@ -1,0 +1,9 @@
+{
+  "name": "csv-data-api",
+  "version": "1.0.0",
+  "description": "CSV Data API for Vercel",
+  "type": "module",
+  "dependencies": {
+    "@vercel/kv": "^1.0.1"
+  }
+}

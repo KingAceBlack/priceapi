@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON Data Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 10px;
+            background: #f0f0f0;
+            padding: 5px;
+            border-radius: 25px;
+        }
+
+        .view-btn {
+            padding: 8px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: #666;
+            transition: all 0.3s ease;
+        }
+
+        .view-btn.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .data-display {
+            margin-top: 20px;
+        }
+
+        .table-view {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        th {
+            color: white;
+            padding: 15px 10px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+
+        td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #f0f0f0;
+            color: #333;
+        }
+
+        tbody tr:hover {
+            background: #f8f9ff;
+        }
+
+        .json-view {
+            display: none;
+        }
+
+        .json-view pre {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 10px;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .no-data-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .meta-info {
+            background: #f0f7ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .meta-info.show {
+            display: block;
+        }
+
+        .meta-item {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .meta-item strong {
+            color: #333;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .status-api {
+            background: #4caf50;
+            color: white;
+        }
+
+        .status-local {
+            background: #ff9800;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 JSON Data Viewer <span class="status-badge" id="statusBadge">Loading...</span></h1>
+        
+        <div class="meta-info" id="metaInfo">
+            <div class="meta-item"><strong>File:</strong> <span id="metaFileName">-</span></div>
+            <div class="meta-item"><strong>Uploaded:</strong> <span id="metaUploadTime">-</span></div>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-value" id="recordCount">0</div>
+                <div class="stat-label">Total Records</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="fieldCount">0</div>
+                <div class="stat-label">Fields</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="view-toggle">
+                <button class="view-btn active" id="tableViewBtn" onclick="showTableView()">Table View</button>
+                <button class="view-btn" id="jsonViewBtn" onclick="showJsonView()">JSON View</button>
+            </div>
+            <button class="btn" onclick="refreshData()">🔄 Refresh</button>
+            <button class="btn btn-secondary" onclick="downloadJson()">⬇️ Download JSON</button>
+            <button class="btn" onclick="goToUpload()">📤 Upload Page</button>
+        </div>
+
+        <div class="data-display">
+            <div class="table-view" id="tableView">
+                <div class="no-data" id="noData">
+                    <div class="no-data-icon">📭</div>
+                    <h3>No Data Available</h3>
+                    <p>Upload a CSV file to see data here</p>
+                </div>
+                <div id="tableContainer" style="display: none;">
+                    <table id="dataTable">
+                        <thead id="tableHead"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="json-view" id="jsonView">
+                <pre id="jsonContent"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api'; // Change this to your deployed API URL
+        let currentData = null;
+        let dataSource = 'none';
+
+        // Load data on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+        });
+
+        async function loadData() {
+            // Try API first
+            try {
+                const response = await fetch(`${API_URL}/data`);
+                const result = await response.json();
+                
+                if (result.success && result.data && result.data.length > 0) {
+                    currentData = result.data;
+                    dataSource = 'api';
+                    displayData(currentData);
+                    updateMetaInfo(result.metadata);
+                    updateStats(currentData);
+                    updateStatusBadge('api');
+                    return;
+                }
+            } catch (error) {
+                console.log('Could not load from API, trying localStorage...');
+            }
+
+            // Fallback to localStorage
+            const savedData = localStorage.getItem('csvData');
+            
+            if (savedData) {
+                try {
+                    currentData = JSON.parse(savedData);
+                    dataSource = 'local';
+                    displayData(currentData);
+                    updateMetaInfo({
+                        fileName: localStorage.getItem('csvFileName'),
+                        uploadTime: localStorage.getItem('csvUploadTime')
+                    });
+                    updateStats(currentData);
+                    updateStatusBadge('local');
+                } catch (e) {
+                    console.error('Error parsing saved data:', e);
+                    showNoData();
+                }
+            } else {
+                showNoData();
+            }
+        }
+
+        function updateStatusBadge(source) {
+            const badge = document.getElementById('statusBadge');
+            if (source === 'api') {
+                badge.textContent = '☁️ From API';
+                badge.className = 'status-badge status-api';
+            } else if (source === 'local') {
+                badge.textContent = '💾 From Local';
+                badge.className = 'status-badge status-local';
+            } else {
+                badge.textContent = '❌ No Data';
+                badge.style.background = '#999';
+                badge.style.color = 'white';
+            }
+        }
+
+        function displayData(data) {
+            if (!data || data.length === 0) {
+                showNoData();
+                return;
+            }
+
+            // Hide no data message
+            document.getElementById('noData').style.display = 'none';
+            document.getElementById('tableContainer').style.display = 'block';
+
+            // Get headers from first object
+            const headers = Object.keys(data[0]);
+            
+            // Create table header
+            const thead = document.getElementById('tableHead');
+            thead.innerHTML = '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>';
+
+            // Create table body
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            
+            data.forEach(row => {
+                const tr = document.createElement('tr');
+                headers.forEach(header => {
+                    const td = document.createElement('td');
+                    td.textContent = row[header] || '';
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+
+            // Update JSON view
+            document.getElementById('jsonContent').textContent = JSON.stringify(data, null, 2);
+        }
+
+        function updateMetaInfo(metadata) {
+            if (!metadata) return;
+
+            const fileName = metadata.fileName;
+            const uploadTime = metadata.uploadTime;
+
+            if (fileName || uploadTime) {
+                document.getElementById('metaInfo').classList.add('show');
+                
+                if (fileName) {
+                    document.getElementById('metaFileName').textContent = fileName;
+                }
+                
+                if (uploadTime) {
+                    const date = new Date(uploadTime);
+                    document.getElementById('metaUploadTime').textContent = date.toLocaleString();
+                }
+            }
+        }
+
+        function updateStats(data) {
+            if (data && data.length > 0) {
+                document.getElementById('recordCount').textContent = data.length;
+                document.getElementById('fieldCount').textContent = Object.keys(data[0]).length;
+                document.getElementById('stats').style.display = 'grid';
+            } else {
+                document.getElementById('stats').style.display = 'none';
+            }
+        }
+
+        function showNoData() {
+            document.getElementById('noData').style.display = 'block';
+            document.getElementById('tableContainer').style.display = 'none';
+            document.getElementById('stats').style.display = 'none';
+            document.getElementById('metaInfo').classList.remove('show');
+            updateStatusBadge('none');
+        }
+
+        function showTableView() {
+            document.getElementById('tableView').style.display = 'block';
+            document.getElementById('jsonView').style.display = 'none';
+            document.getElementById('tableViewBtn').classList.add('active');
+            document.getElementById('jsonViewBtn').classList.remove('active');
+        }
+
+        function showJsonView() {
+            document.getElementById('tableView').style.display = 'none';
+            document.getElementById('jsonView').style.display = 'block';
+            document.getElementById('tableViewBtn').classList.remove('active');
+            document.getElementById('jsonViewBtn').classList.add('active');
+        }
+
+        function refreshData() {
+            loadData();
+        }
+
+        function downloadJson() {
+            if (!currentData) {
+                alert('No data available to download');
+                return;
+            }
+
+            const dataStr = JSON.stringify(currentData, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'data.json';
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function goToUpload() {
+            window.location.href = 'index.html';
+        }
+    </script>
+</body>
+</html>
